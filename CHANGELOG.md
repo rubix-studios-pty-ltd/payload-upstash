@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.7](https://github.com/rubix-studios-pty-ltd/payload-upstash/compare/v1.3.6...v1.3.7) (2026-11-30)
+
+### Bug Fixes
+
+* improve KV namespace scanning and TTL validation ([241ad2d](https://github.com/rubix-studios-pty-ltd/payload-upstash/commit/241ad2d0b757bac7c955b164f0c02e1e70ee41e3))
+
 ## [1.3.6](https://github.com/rubix-studios-pty-ltd/payload-upstash/compare/v1.3.5...v1.3.6) (2026-11-24)
 
 ### Bug Fixes
