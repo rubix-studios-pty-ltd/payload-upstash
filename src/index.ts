@@ -6,28 +6,31 @@ import { Redis } from '@upstash/redis'
  */
 export type TTLRule = {
   /**
-   * Key prefix this rule applies to (matched via {@link String.startsWith}).
+   * Logical key prefix matched before the Redis namespace is applied.
    */
   prefix: string
+
   /**
    * Time-to-live in seconds, passed directly to Redis as the `ex` option.
    *
-   * Expected to be a positive integer. If this value is `undefined`, `0`,
-   * or negative, no expiration will be set for matching keys.
+   * Positive values must be safe integers.
+   * Zero and negative values disable expiration.
    */
   ttl: number
 }
 
 /**
  * Collection of TTL rules evaluated in order to resolve per-key expiration.
+ * The first matching rule takes precedence.
  */
 export type TTLConfig = TTLRule[]
 
 export class UpstashKVAdapter implements KVAdapter {
-  private prefix: string
-  private redis: Redis
+  private readonly prefix: string
+  private readonly redis: Redis
+  private readonly pattern: string
 
-  private resolveTTL?: (key: string) => number | undefined
+  private readonly resolveTTL?: (key: string) => number | undefined
 
   constructor(keyPrefix: string, redis: Redis, ttlConfig?: TTLConfig) {
     if (!keyPrefix) {
@@ -36,10 +39,26 @@ export class UpstashKVAdapter implements KVAdapter {
 
     this.redis = redis
     this.prefix = keyPrefix
+    this.pattern = `${keyPrefix.replace(/[\\*?[\]]/g, '\\$&')}*`
 
     if (ttlConfig) {
+      const rules = ttlConfig.map(({ prefix, ttl }) => {
+        if (typeof prefix !== 'string') {
+          throw new Error('Redis TTL rule prefix must be a string')
+        }
+
+        if (
+          ttl !== undefined &&
+          (!Number.isFinite(ttl) || (ttl > 0 && !Number.isSafeInteger(ttl)))
+        ) {
+          throw new Error(`Invalid Redis TTL for prefix "${prefix}"`)
+        }
+
+        return { prefix, ttl }
+      })
+
       this.resolveTTL = (key: string) => {
-        for (const rule of ttlConfig) {
+        for (const rule of rules) {
           if (key.startsWith(rule.prefix)) {
             return rule.ttl
           }
@@ -54,33 +73,26 @@ export class UpstashKVAdapter implements KVAdapter {
     return `${this.prefix}${key}`
   }
 
-  private async scan(): Promise<string[]> {
-    const keys = new Set<string>()
+  private async *scan(): AsyncGenerator<string[]> {
     let cursor = '0'
 
     do {
       const [next, results] = await this.redis.scan(cursor, {
-        match: `${this.prefix}*`,
+        match: this.pattern,
         count: 1000,
       })
 
-      for (const key of results) {
-        if (key.startsWith(this.prefix)) {
-          keys.add(key)
-        }
-      }
+      yield results.filter((key) => key.startsWith(this.prefix))
 
       cursor = next
     } while (cursor !== '0')
-
-    return [...keys]
   }
 
   async clear(): Promise<void> {
-    const keys = await this.scan()
-
-    for (let index = 0; index < keys.length; index += 100) {
-      await this.redis.del(...keys.slice(index, index + 100))
+    for await (const keys of this.scan()) {
+      for (let index = 0; index < keys.length; index += 100) {
+        await this.redis.del(...keys.slice(index, index + 100))
+      }
     }
   }
 
@@ -104,8 +116,15 @@ export class UpstashKVAdapter implements KVAdapter {
   }
 
   async keys(): Promise<string[]> {
-    const keys = await this.scan()
-    return keys.map((key) => key.slice(this.prefix.length))
+    const keys = new Set<string>()
+
+    for await (const batch of this.scan()) {
+      for (const key of batch) {
+        keys.add(key.slice(this.prefix.length))
+      }
+    }
+
+    return [...keys]
   }
 
   async mget<T extends KVStoreValue>(keys: readonly string[]): Promise<Array<null | T>> {
@@ -123,10 +142,6 @@ export class UpstashKVAdapter implements KVAdapter {
     const ttl = this.resolveTTL?.(key)
 
     if (ttl !== undefined && ttl > 0) {
-      if (!Number.isSafeInteger(ttl)) {
-        throw new Error(`Invalid Redis TTL for key "${key}"`)
-      }
-
       await this.redis.set(upstashKey, data, { ex: ttl })
     } else {
       await this.redis.set(upstashKey, data)
@@ -136,24 +151,24 @@ export class UpstashKVAdapter implements KVAdapter {
 
 export type UpstashKVAdapterOptions = {
   /**
-   * Optional prefix for Redis keys
+   * Optional prefix for Redis keys.
    *
    * @default 'payload-kv:'
    */
   keyPrefix?: string
 
   /**
-   * Upstash REST token
+   * Upstash REST token.
    */
   token?: string
 
   /**
-   * Optional TTL configuration
+   * Optional TTL configuration.
    */
   ttl?: TTLConfig
 
   /**
-   * Upstash REST URL
+   * Upstash REST URL.
    */
   url?: string
 }
