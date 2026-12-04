@@ -52,7 +52,7 @@
     "release": "semantic-release"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@semantic-release/changelog": "^7.0.0",
     "@semantic-release/git": "^11.0.1",
     "@swc/cli": "^0.8.2",
@@ -88,5 +88,5 @@
   "dependencies": {
     "@upstash/redis": "^1.41.1"
   },
-  "packageManager": "pnpm@12.25.1"
+  "packageManager": "pnpm@12.26.0"
 }
