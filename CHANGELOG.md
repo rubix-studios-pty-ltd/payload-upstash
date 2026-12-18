@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.11](https://github.com/rubix-studios-pty-ltd/payload-upstash/compare/v1.3.10...v1.3.11) (2026-12-18)
+
+### Bug Fixes
+
+* **node:** node security update ([98faa4a](https://github.com/rubix-studios-pty-ltd/payload-upstash/commit/98faa4a2fd83939c4fa0a9017f256ef6316ba447))
+
 ## [1.3.10](https://github.com/rubix-studios-pty-ltd/payload-upstash/compare/v1.3.9...v1.3.10) (2026-12-16)
 
 ### Bug Fixes
